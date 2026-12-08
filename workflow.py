@@ -7,6 +7,7 @@ from langgraph.graph import StateGraph, END
 from typing import TypedDict, Dict, List, Optional, Annotated
 from agents import StrategistAgent, FieldAgent, LibrarianAgent, ConsultantAgent
 from vector_store import VectorStoreManager
+from urllib.parse import urlparse
 import time
 import operator
 
@@ -155,10 +156,31 @@ class CompetiScoutWorkflow:
                     all_search_results[query] = results
                     time.sleep(1)  # Rate limiting
             
-            # Get competitor URLs
-            print("\nIdentifying competitor websites...")
-            industry = plan.get("industry", state["industry_query"])
-            competitor_urls = self.field_agent.get_competitor_urls(industry, num_competitors=5)
+            # For explicit product comparisons, scrape pages found by the exact
+            # product searches instead of generic industry-company search results.
+            query_lower = state["industry_query"].lower()
+            is_comparison = any(term in query_lower for term in ("compare", "comparison", " vs ", " versus"))
+            if is_comparison:
+                competitor_urls = []
+                seen_urls = set()
+                ignored_hosts = ("youtube.com", "youtu.be", "facebook.com", "instagram.com", "x.com")
+                for search_result in all_search_results.values():
+                    for source in search_result.get("sources", []):
+                        url = source.get("url", "")
+                        host = urlparse(url).netloc.lower()
+                        if (url.startswith(("http://", "https://")) and host
+                                and not any(host.endswith(ignored) for ignored in ignored_hosts)
+                                and url not in seen_urls):
+                            competitor_urls.append(url)
+                            seen_urls.add(url)
+                            if len(competitor_urls) >= 8:
+                                break
+                    if len(competitor_urls) >= 8:
+                        break
+            else:
+                print("\nIdentifying competitor websites...")
+                industry = plan.get("industry", state["industry_query"])
+                competitor_urls = self.field_agent.get_competitor_urls(industry, num_competitors=5)
             
             print(f" Found {len(competitor_urls)} competitor websites")
             
@@ -356,10 +378,17 @@ class CompetiScoutWorkflow:
         # Add search insights
         if state.get("search_results"):
             summary_parts.append("\n## Search Findings\n")
-            for query, results in list(state["search_results"].items())[:5]:
+            for query, results in state["search_results"].items():
                 answer = results.get("answer", "")
                 if answer:
-                    summary_parts.append(f"**{query}**\n{answer}\n\n")
+                    summary_parts.append(f"**Search answer for: {query}**\n{answer}\n")
+                for source in results.get("sources", [])[:3]:
+                    title = source.get("title", "Untitled source")
+                    url = source.get("url", "")
+                    content = source.get("content", "")
+                    summary_parts.append(
+                        f"Source: {title}\nURL: {url}\nEvidence excerpt: {content[:1200]}\n"
+                    )
         
         # If no data available, indicate this
         if len(summary_parts) == 1:
@@ -426,7 +455,7 @@ class CompetiScoutWorkflow:
         print("="*60)
         
         if final_state.get("errors"):
-            print(f" Errors encountered: {len(final_state['errors'])}")
+            print(f"+ Errors encountered: {len(final_state['errors'])}")
             for error in final_state["errors"]:
                 print(f"   - {error}")
         

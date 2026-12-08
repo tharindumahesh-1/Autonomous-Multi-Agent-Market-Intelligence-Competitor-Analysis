@@ -25,7 +25,7 @@ class ConsultantAgent:
         )
         
         self.report_prompt = PromptTemplate(
-            template="""You are a Senior Market Intelligence Consultant. Generate a comprehensive competitive analysis report.
+            template="""You are a careful Market Intelligence Consultant. Write a report grounded in the supplied research, not assumptions.
 
 RESEARCH DATA:
 {research_data}
@@ -35,57 +35,19 @@ COMPETITOR INFORMATION:
 
 USER'S ORIGINAL QUERY: {original_query}
 
-Generate a professional market intelligence report with the following sections:
+REPORT STRUCTURE AND SCOPE:
+{report_structure}
 
-1. EXECUTIVE SUMMARY (3-4 sentences)
-   - Market overview
-   - Key findings
-
-2. COMPETITOR LANDSCAPE
-   Create a detailed comparison table:
-   
-   | Competitor | Pricing | Key Features | Market Position | Strengths | Weaknesses |
-   |------------|---------|--------------|-----------------|-----------|------------|
-   
-   Include 5-7 competitors with specific data points.
-
-3. SWOT ANALYSIS
-   Analyze the overall market from the perspective of a new entrant:
-   
-   **STRENGTHS** (of established players):
-   - List 4-5 key strengths with evidence
-   
-   **WEAKNESSES** (gaps in current offerings):
-   - List 4-5 weaknesses you've identified
-   
-   **OPPORTUNITIES** (for new products):
-   - List 4-5 market opportunities with specific examples
-   
-   **THREATS** (market challenges):
-   - List 4-5 threats or barriers to entry
-
-4. PRICING INTELLIGENCE
-   - Price range analysis
-   - Common pricing models
-   - Value propositions
-
-5. MARKET GAPS & RECOMMENDATIONS
-   - Underserved customer segments
-   - Missing features/capabilities
-   - Strategic recommendations for a new entrant
-
-6. SOURCES & CITATIONS
-   List all URLs referenced with brief descriptions
-
-FORMATTING REQUIREMENTS:
+EVIDENCE AND FORMATTING RULES:
 - Use Markdown formatting
-- Include specific numbers and data points (not vague statements)
-- Cite sources inline using [Source Name](URL)
-- Use tables where appropriate
-- Be concise but thorough
+- Never invent specifications, prices, market shares, benchmarks, citations, or source URLs.
+- Cite a claim only with a URL provided in the supplied research.
+- If a requested fact is missing or sources disagree, say so; do not guess.
+- Do not claim performance percentages without a comparable sourced benchmark and methodology.
+- Follow the requested scope exactly. For a comparison of named products, compare only those products; do not add unrelated competitors or generic market SWOT sections.
 
 Generate the report now:""",
-            input_variables=["research_data", "competitor_info", "original_query"]
+                input_variables=["research_data", "competitor_info", "original_query", "report_structure"]
         )
         
         self.qa_prompt = PromptTemplate(
@@ -99,9 +61,7 @@ PREVIOUS ANALYSIS:
 
 USER QUESTION: {question}
 
-Provide a detailed answer based ONLY on the research data provided. If the data doesn't contain the answer, say so clearly.
-
-Include citations to specific sources when possible.
+Answer only from RESEARCH CONTEXT and cite the source URL supporting the answer. Treat PREVIOUS ANALYSIS as unverified background, not evidence. If the research context does not support the answer, say the collected research does not establish it; do not guess or repeat unsupported claims. Correct claims in the previous analysis that conflict with the research context.
 
 Answer:""",
             input_variables=["context", "previous_report", "question"]
@@ -127,13 +87,28 @@ Answer:""",
         try:
             # Format competitor info
             competitor_text = self._format_competitor_data(competitor_info)
+            query_lower = original_query.lower()
+            is_comparison = any(term in query_lower for term in ("compare", "comparison", " vs ", " versus "))
+            if is_comparison:
+                report_structure = (
+                    "Create a concise comparison of only the products/devices explicitly named in the query. "
+                    "Include a table for the requested attributes, key differences, evidence limitations, and cited sources. "
+                    "Do not add other brands/models or unrelated market-wide analysis."
+                )
+            else:
+                report_structure = (
+                    "Include an executive summary, a competitor landscape containing only competitors supported by research, "
+                    "SWOT analysis, pricing intelligence, market gaps/recommendations, and sources. "
+                    "Use fewer than five competitors if the evidence supports fewer; do not invent entries."
+                )
             
             # Generate report
             chain = self.report_prompt | self.llm
             response = chain.invoke({
                 "research_data": research_data,
                 "competitor_info": competitor_text,
-                "original_query": original_query
+                "original_query": original_query,
+                "report_structure": report_structure
             })
             
             report = {
@@ -166,6 +141,9 @@ Answer:""",
         Returns:
             Answer string
         """
+        if not context.strip():
+            return "I couldn't find relevant source material in this analysis to answer that reliably. Please rerun the analysis with a search focused on the exact product and specification."
+
         try:
             chain = self.qa_prompt | self.llm
             response = chain.invoke({

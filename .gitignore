@@ -1,6 +1,4 @@
-<<<<<<< HEAD
 # Environment variables
-.env
 
 # Python
 __pycache__/
@@ -34,10 +32,8 @@ faiss_index/
 # Reports & Exports
 reports/
 *.pdf
-*.md
 
 # IDE
-.vscode/
 .idea/
 *.swp
 *.swo
@@ -48,7 +44,6 @@ Thumbs.db
 
 # Streamlit
 .streamlit/secrets.toml
-=======
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -186,7 +181,6 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-.env
 .envrc
 .venv
 env/
@@ -256,4 +250,5 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
->>>>>>> 1346fbdf7c1afb5606cc64af98f864951ebc19c7
+config.bat
+node_modules

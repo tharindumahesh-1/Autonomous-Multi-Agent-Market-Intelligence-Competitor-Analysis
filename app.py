@@ -3,6 +3,7 @@ CompetiScout - Streamlit UI
 Interactive dashboard for market intelligence analysis
 """
 
+import utils.session
 import streamlit as st
 from workflow import CompetiScoutWorkflow
 from config import Config

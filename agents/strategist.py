@@ -29,6 +29,8 @@ class StrategistAgent:
 User's Industry/Product Query: {industry_query}
 
 Create a precise 4-step research plan. Each step should be specific and measurable.
+First determine the request's scope. If it names specific products/models and asks for a comparison, research only those named products; do not broaden the task to unrelated companies or market leaders. For specifications, prioritize official manufacturer pages and search exact product names alongside the requested attributes. If it asks for a broad market analysis, research relevant competitors in that market.
+    "action": "Research products or competitors relevant to the user's query",
 
 REQUIRED OUTPUT FORMAT (JSON):
 {{
@@ -68,9 +70,13 @@ REQUIRED OUTPUT FORMAT (JSON):
 }}
 
 IMPORTANT: 
-- Make search queries highly specific (include year 2025/2026 for recent data)
+- Make queries specific and preserve exact product/model names from the user's query
+- For named-product comparisons, search for official specifications and the requested comparison points
+- Prefer official manufacturer sources for product facts and reputable sources for market data
+- Do not add products or competitors the user did not ask about
+- Include a year only when the user asks for current/recent data
 - Focus on quantifiable data (pricing, features, market share)
-- Identify gaps the user's product could fill
+- Identify market gaps only when requested
 
 Generate the research plan now:""",
             input_variables=["industry_query"]
